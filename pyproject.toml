@@ -40,7 +40,9 @@ dependencies = [
     "chainlit>=2.0.0",
     "beautifulsoup4>=4.13.4",
     "rich>=14.0.0",
-    "redis >= 6.4.0"
+    "redis >= 6.4.0",
+    # suql needs psycopg2, which must be compiled against PostgreSQL. Use the prebuilt wheel instead.
+    "psycopg2-binary>=2.9",
 ]
 
 [project.urls]
@@ -55,6 +57,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.uv]
+# Never install the source-only psycopg2 (psycopg2-binary above provides the same module).
+override-dependencies = ["psycopg2 ; sys_platform == 'never'"]
 dev-dependencies = [
     "build>=1.2.2.post1",
     "jupyter>=1.1.1",

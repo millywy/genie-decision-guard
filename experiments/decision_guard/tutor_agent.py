@@ -125,16 +125,25 @@ class GuardedAgent(Agent):
     def accepted_flags(self) -> dict[str, bool]:
         return {d.field: d.field in self.accepted for d in DECISIONS}
 
-    def _worksheet(self, turn: CurrentDialogueTurn):
-        """Find the ChlorineProblem worksheet; create it on the first turn if the parser didn't."""
-        for value in self.runtime.context.context.values():
+    def _worksheet(self) -> tuple[str, object]:
+        """Return (variable name, worksheet). There is exactly one ChlorineProblem per conversation.
+
+        We create it ourselves on the first turn and later turn every `ChlorineProblem(...)`
+        the parser writes into updates of this one (see _screen_target). Otherwise Genie
+        would keep a list of half-filled worksheets.
+        """
+        ctx = self.runtime.context.context
+        for key, value in list(ctx.items()):
             if type(value).__name__ == WS_CLASS:
-                return value
-        ws = self.runtime.context.get(WS_CLASS)()
-        self.runtime.context.set(WS_VAR, ws)
-        if turn.user_target is None:
-            turn.user_target = f"{WS_VAR} = {WS_CLASS}()"
-        return ws
+                return key, value
+            if isinstance(value, list):
+                found = [v for v in value if type(v).__name__ == WS_CLASS]
+                if found:
+                    ctx[key] = found[0]  # repair: keep the first, drop duplicates
+                    return key, found[0]
+        ws = ctx[WS_CLASS]()
+        ctx[WS_VAR] = ws  # set directly; GenieContext.set() expects a runtime-bound context
+        return WS_VAR, ws
 
     def _judge(self, field: str, value: str, info: dict) -> bool:
         """Judge one student decision; record it. Returns True if it may enter the worksheet."""
@@ -149,44 +158,45 @@ class GuardedAgent(Agent):
         info["rejected"] = (field, feedback)
         return False
 
-    def _screen_target(self, user_target: str | None, info: dict) -> str | None:
+    def _screen_target(self, user_target: str | None, ws_var: str, info: dict) -> str:
         """Check the parser's code BEFORE Genie runs it, so wrong decisions never enter the worksheet.
 
-        Handles the two forms the parser writes:
+        The parser writes either form; both become `ws_var.field = value` lines:
             chlorine_problem.plan = "..."
-            ChlorineProblem(goal="...", plan="...")
+            chlorine_problem = ChlorineProblem(goal="...", plan="...")
+        Each decision value is judged; wrong ones are dropped.
         """
-        if not user_target:
-            return user_target
         decision_fields = {d.field for d in DECISIONS}
-        kept = []
-        for line in user_target.split("\n"):
-            try:
-                tree = ast.parse(line)
-            except SyntaxError:
-                kept.append(line)
+        updates: list[tuple[str, ast.expr]] = []  # (field, value node)
+        other: list[str] = []
+        for line in (user_target or "").split("\n"):
+            if not line.strip():
                 continue
-            drop = False
-            for node in ast.walk(tree):
-                if (
-                    isinstance(node, ast.Assign)
-                    and isinstance(node.targets[0], ast.Attribute)
-                    and node.targets[0].attr in decision_fields
-                    and isinstance(node.value, ast.Constant)
-                    and isinstance(node.value.value, str)
-                ):
-                    drop = not self._judge(node.targets[0].attr, node.value.value, info)
-                if isinstance(node, ast.Call) and getattr(node.func, "id", None) == WS_CLASS:
-                    node.keywords = [
-                        kw
-                        for kw in node.keywords
-                        if kw.arg not in decision_fields
-                        or not isinstance(kw.value, ast.Constant)
-                        or self._judge(kw.arg, str(kw.value.value), info)
-                    ]
-            if not drop:
-                kept.append(ast.unparse(tree) if line.strip() else line)
-        return "\n".join(kept) if kept else "chitchat()"
+            try:
+                stmt = ast.parse(line).body[0]
+            except (SyntaxError, IndexError):
+                other.append(line)
+                continue
+            target = stmt.targets[0] if isinstance(stmt, ast.Assign) else None
+            value = stmt.value if isinstance(stmt, (ast.Assign, ast.Expr)) else None
+            if isinstance(value, ast.Call) and getattr(value.func, "id", None) == WS_CLASS:
+                updates += [(kw.arg, kw.value) for kw in value.keywords if kw.arg]
+            elif isinstance(target, ast.Name) and isinstance(value, ast.Name):
+                continue  # Genie's rewrite adds aliases like `chlorine_problem = chlorine_problem_1`; not needed
+            elif isinstance(target, ast.Attribute) and target.attr in decision_fields | {"plan_path", "hint_level"}:
+                updates.append((target.attr, value))
+            else:
+                other.append(line)
+
+        lines = []
+        for name, node in updates:
+            if name in ("plan_path", "hint_level"):
+                continue  # code-owned fields: the parser may not set them
+            if name in decision_fields and isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if not self._judge(name, node.value, info):
+                    continue
+            lines.append(f"{ws_var}.{name} = {ast.unparse(node)}")
+        return "\n".join(lines + other) or "chitchat()"
 
     def _sync_worksheet(self, ws, info: dict) -> None:
         """Catch anything the parser wrote in another form; mirror code-owned fields."""
@@ -210,10 +220,11 @@ class GuardedAgent(Agent):
         # 1. LLM parser: student's words -> worksheet update code
         await self.genie_parser.parse(turn, self.dlg_history)
         info["parsed"] = turn.user_target
-        ws = self._worksheet(turn)
+        ws_var, ws = self._worksheet()
 
         # 2. Code checker: is each new decision right? Wrong ones are dropped before Genie runs the code.
-        turn.user_target = self._screen_target(turn.user_target, info)
+        turn.user_target = self._screen_target(turn.user_target, ws_var, info)
+        info["screened"] = turn.user_target
 
         # Asking the tutor to decide (or saying "I'm stuck") moves one step down the hint ladder.
         if HELP_REQUEST.search(normalize(user_utterance)):
@@ -237,6 +248,8 @@ class GuardedAgent(Agent):
 def format_turn(t: dict) -> list[str]:
     """Readable Markdown trace of one turn (used by simulate.py and run_live.py)."""
     out = [f"**Student:** {t['user']}  ", f"- Parser → worksheet: `{t['parsed']}`"]
+    if t.get("screened") and t["screened"] != t["parsed"]:
+        out.append(f"- After checker (what Genie runs): `{t['screened']}`")
     for v in t["verdicts"]:
         path = f", path {v['path']}" if v["path"] else ""
         out.append(f"- Checker: `{v['field']}` is **{v['verdict']}**{path}")
@@ -255,7 +268,7 @@ def format_turn(t: dict) -> list[str]:
 
 
 def default_config() -> Config:
-    model = os.getenv("DG_MODEL", "gemini-2.5-flash")
+    model = os.getenv("DG_MODEL", "gemini-3.8-flash")
     m = OpenAIModelConfig(model_name=model, temperature=0.0, max_tokens=2048)
     return Config(semantic_parser=m, response_generator=m, knowledge_parser=m, knowledge_base=m)
 

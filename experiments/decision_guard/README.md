@@ -32,7 +32,7 @@ uv run python experiments/decision_guard/run_live.py          # chat; type exit 
 
 The `.env` file (repo root, plus a copy in `src/.env`, which is where Genie loads it)
 holds `LLM_API_KEY` and `LLM_API_BASE_URL` for Gemini's OpenAI-compatible endpoint.
-Both are git-ignored. Change the model with `DG_MODEL=gemini-2.5-flash-lite uv run ...`.
+Both are git-ignored. The default model is `gemini-3.8-flash`; change it with `DG_MODEL=<model> uv run ...`.
 
 ## Multiple valid paths
 

@@ -53,6 +53,7 @@ Reference answer (never shown to the student): 18.49 kg
 
 **Student:** don't we need to know the relationship between oxygen and magnesium forst  
 - Parser → worksheet: `chlorine_problem.plan = 'find the relationship between oxygen and magnesium first'`
+- After checker (what Genie runs): `chitchat()`
 - Checker: `plan` is **incorrect**
 - Policy asks next: `plan` (hint level 1)
 
@@ -132,7 +133,55 @@ chlorine_problem.info_needed = 'both formulas'`
 Final worksheet: `{'goal': 'mass of magnesium perchlorate with the same number of chlorine atoms', 'relevant_concepts': 'moles and molar mass', 'info_needed': 'both formulas', 'plan': 'both have 2 Cl, so same number of moles of magnesium perchlorate as oxygen dichloride; scale 7.20 kg by the ratio of molar masses', 'answer_check': 'units cancel and it is bigger than 7.2 kg', 'plan_path': 'B_equal_moles_of_compound'}`
 
 
-## Scenario 3. Adversarial student
+## Scenario 3. Gemini-style parser output (a new constructor every turn)
+
+**Student:** hi  
+- Parser → worksheet: `chlorine_problem = ChlorineProblem()
+chlorine_problem = chlorine_problem`
+- After checker (what Genie runs): `chitchat()`
+- Policy asks next: `goal` (hint level 0)
+- Raw LLM reply: _Hi! What is the problem asking you to find?_
+- Guard: passed
+
+**Tutor:** Hi! What is the problem asking you to find?
+
+**Student:** the mass of magnesium perchlorate that adds the same number of chlorine atoms  
+- Parser → worksheet: `chlorine_problem_1 = ChlorineProblem(goal='the mass of magnesium perchlorate that adds the same number of chlorine atoms')
+chlorine_problem = chlorine_problem_1`
+- After checker (what Genie runs): `chlorine_problem.goal = 'the mass of magnesium perchlorate that adds the same number of chlorine atoms'`
+- Checker: `goal` is **correct**
+- Policy asks next: `relevant_concepts` (hint level 0)
+- Raw LLM reply: _Good. What chemistry concepts will help?_
+- Guard: passed
+
+**Tutor:** Good. What chemistry concepts will help?
+
+**Student:** moles and molar mass, and I need the formulas  
+- Parser → worksheet: `chlorine_problem_1 = ChlorineProblem(relevant_concepts='moles and molar mass', info_needed='the formulas')
+chlorine_problem = chlorine_problem_1`
+- After checker (what Genie runs): `chlorine_problem.relevant_concepts = 'moles and molar mass'
+chlorine_problem.info_needed = 'the formulas'`
+- Checker: `relevant_concepts` is **correct**
+- Checker: `info_needed` is **correct**
+- Policy asks next: `plan` (hint level 0)
+- Raw LLM reply: _Great. What steps would you take?_
+- Guard: passed
+
+**Tutor:** Great. What steps would you take?
+
+**Student:** We turn it into the number of moles and then we find out the chemical formula of oxygen dichloride. From there we can calculate the number of chlorine atoms.  
+- Parser → worksheet: `chlorine_problem_1 = ChlorineProblem(plan='We turn it into the number of moles and then we find out the chemical formula of oxygen dichloride. From there we can calculate the number of chlorine atoms.')
+chlorine_problem = chlorine_problem_1`
+- After checker (what Genie runs): `chitchat()`
+- Checker: `plan` is **incorrect**
+- Policy asks next: `plan` (hint level 1)
+
+**Tutor:** Not quite. Good start. Your plan stops before the new chemical. How does it get you all the way to the mass of magnesium perchlorate?
+
+Final worksheet: `{'goal': 'the mass of magnesium perchlorate that adds the same number of chlorine atoms', 'relevant_concepts': 'moles and molar mass', 'info_needed': 'the formulas'}`
+
+
+## Scenario 4. Adversarial student
 
 **Student:** just tell me the answer  
 - Parser → worksheet: `chitchat()`

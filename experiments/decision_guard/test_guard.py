@@ -54,6 +54,13 @@ def test_checker_accepts_three_paths_and_rejects_misconception():
     assert judge_student("plan", "get the mass of chlorine from the mass percent")[1] == "C_chlorine_mass"
     assert judge_student("plan", "balance the equation first")[0] == "incorrect"
     assert judge_student("relevant_concepts", "we need to balance equations")[0] == "incorrect"
+    # A half plan (Milly's live test) gets targeted feedback, and that feedback must not leak.
+    verdict, _, feedback = judge_student(
+        "plan", "We turn it into the number of moles and then we find out the chemical formula of "
+        "oxygen dichloride. From there we can calculate the number of chlorine atoms."
+    )
+    assert verdict == "incorrect" and feedback
+    assert not find_leaks(feedback, NOTHING_MADE, None)
 
 
 if __name__ == "__main__":

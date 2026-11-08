@@ -215,6 +215,12 @@ def judge_student(field_name: str, value: str) -> tuple[str, str | None, str | N
         for path, patterns in d.paths.items():
             if _any(patterns, text):
                 return "correct", path, None
+        if not re.search(r"magnesium|\bmg\b|perchlorate", text):
+            # e.g. "turn it into moles ... then count the chlorine atoms": a good start that stops halfway
+            return "incorrect", None, (
+                "Good start. Your plan stops before the new chemical. "
+                "How does it get you all the way to the mass of magnesium perchlorate?"
+            )
         return "incorrect", None, None
     if _any(d.accept, text):
         return "correct", None, None

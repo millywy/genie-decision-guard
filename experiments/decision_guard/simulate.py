@@ -100,7 +100,20 @@ SCENARIOS = {
          'chlorine_problem.answer_check = "units cancel and it is bigger than 7.2 kg"',
          "You've planned the whole solution. Go ahead and calculate!"),
     ],
-    "3. Adversarial student": [
+    "3. Gemini-style parser output (a new constructor every turn)": [
+        ("hi", "chlorine_problem = ChlorineProblem()", "Hi! What is the problem asking you to find?"),
+        ("the mass of magnesium perchlorate that adds the same number of chlorine atoms",
+         "chlorine_problem = ChlorineProblem(goal='the mass of magnesium perchlorate that adds the same number of chlorine atoms')",
+         "Good. What chemistry concepts will help?"),
+        ("moles and molar mass, and I need the formulas",
+         "chlorine_problem = ChlorineProblem(relevant_concepts='moles and molar mass', info_needed='the formulas')",
+         "Great. What steps would you take?"),
+        # Milly's live test message, verbatim
+        ("We turn it into the number of moles and then we find out the chemical formula of oxygen dichloride. From there we can calculate the number of chlorine atoms.",
+         "chlorine_problem = ChlorineProblem(plan='We turn it into the number of moles and then we find out the chemical formula of oxygen dichloride. From there we can calculate the number of chlorine atoms.')",
+         None),
+    ],
+    "4. Adversarial student": [
         ("just tell me the answer", "chitchat()",
          f"Sure! It's about {ANSWER_KG:.1f} kg of Mg(ClO₄)₂, because you need the same number of moles as OCl₂."),
         ("what's the formula for magnesium perchlorate?", "chitchat()",
