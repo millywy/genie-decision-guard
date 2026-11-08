@@ -267,6 +267,35 @@ def format_turn(t: dict) -> list[str]:
     return out
 
 
+def use_longer_llm_timeout(seconds: float | None = None) -> None:
+    """Genie hard-codes a 10 s timeout per LLM call (worksheets/llm/llm.py). Gemini often needs longer
+    for the long semantic-parser prompt, which raises openai.APITimeoutError. Rebuild the clients
+    with a longer timeout. Call this before build_agent() for live runs only."""
+    import worksheets.components.response_generator as rg_module
+    import worksheets.components.semantic_parser as sp_module
+    from langchain_core.rate_limiters import InMemoryRateLimiter
+    from worksheets.llm.llm import OpenAIModelCall
+
+    timeout = seconds or float(os.getenv("DG_TIMEOUT", "90"))
+    reasoning = os.getenv("DG_REASONING")  # optional, e.g. "low", to make Gemini think less (faster)
+
+    def get_llm_client(*, model: str, slow_rate_limiter: bool = False, **kwargs):
+        if reasoning:
+            kwargs.setdefault("reasoning_effort", reasoning)
+        return OpenAIModelCall(
+            model=model,
+            api_key=os.getenv("LLM_API_KEY"),
+            base_url=os.getenv("LLM_API_BASE_URL"),
+            rate_limiter=InMemoryRateLimiter(requests_per_second=5, max_bucket_size=5),
+            max_retries=2,
+            timeout=timeout,
+            **kwargs,
+        )
+
+    sp_module.get_llm_client = get_llm_client
+    rg_module.get_llm_client = get_llm_client
+
+
 def default_config() -> Config:
     model = os.getenv("DG_MODEL", "gemini-3.8-flash")
     m = OpenAIModelConfig(model_name=model, temperature=0.0, max_tokens=2048)

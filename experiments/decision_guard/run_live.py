@@ -21,15 +21,20 @@ logger.remove()
 CURRENT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, CURRENT_DIR)
 
-from tutor_agent import build_agent, default_config, format_turn  # noqa: E402
+import time  # noqa: E402
+
+from tutor_agent import build_agent, default_config, format_turn, use_longer_llm_timeout  # noqa: E402
+
+use_longer_llm_timeout()  # Genie's built-in 10 s limit is too short for Gemini
 
 
 def ping() -> None:
-    from worksheets.llm.llm import get_llm_client
+    import worksheets.components.semantic_parser as sp_module
 
     model = default_config().response_generator.model_name
-    reply = get_llm_client(model=model, temperature=0.0).invoke("Reply with the single word OK.")
-    print(f"{model} says: {reply.content}")
+    start = time.time()
+    reply = sp_module.get_llm_client(model=model, temperature=0.0).invoke("Reply with the single word OK.")
+    print(f"{model} says: {reply.content}  ({time.time() - start:.1f} s)")
 
 
 async def chat() -> None:
@@ -42,11 +47,17 @@ async def chat() -> None:
             break
         if not user:
             continue
-        await agent.generate_next_turn(user)
+        start = time.time()
+        try:
+            await agent.generate_next_turn(user)
+        except Exception as e:  # a slow or failed API call shouldn't end the whole chat
+            print(f"\n[API error after {time.time() - start:.0f} s: {type(e).__name__}: {e}]")
+            print("[The chat is still running. Type your message again.]\n")
+            continue
         lines = format_turn(agent.trace[-1])
         log.extend(lines)
         print("\n".join(lines[1:-1]))  # the debug lines
-        print(f"\nTutor: {agent.trace[-1]['reply']}\n")
+        print(f"\nTutor: {agent.trace[-1]['reply']}   ({time.time() - start:.0f} s)\n")
     path = os.path.join(CURRENT_DIR, "live_trace.md")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(log) + "\n")
