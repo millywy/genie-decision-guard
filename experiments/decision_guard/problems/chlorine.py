@@ -1,4 +1,4 @@
-"""The Chlorine Atoms problem: decisions, reference answers, hint ladders, leak markers.
+"""Reference file for the STEPS "Chlorine Atoms" problem: decisions, reference answers, hint ladders, leak markers.
 
 Source: a real STEPS conversation (chat CRUEjXPOvJlq3K0QHAga, "Chlorine Atoms",
 framework chemistry). The problem text below is reconstructed from that
@@ -11,8 +11,10 @@ uses them to check every reply before the student sees it.
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass, field
+from .common import HELP_REQUEST, Decision, make_judge, normalize  # noqa: F401
+
+NAME = "chlorine"
+TITLE = "Chlorine Atoms"
 
 PROBLEM_TEXT = (
     "A swimming pool is normally treated by adding 7.20 kg of oxygen dichloride. "
@@ -27,32 +29,7 @@ M_CL, M_O, M_MG = 35.453, 15.999, 24.305
 M_OCL2 = M_O + 2 * M_CL  # 86.905 g/mol
 M_MGCLO4_2 = M_MG + 2 * (M_CL + 4 * M_O)  # 223.203 g/mol
 ANSWER_KG = 7.20 * M_MGCLO4_2 / M_OCL2  # about 18.49 kg
-
-
-def normalize(text: str) -> str:
-    """Lower-case and turn unicode subscripts into digits (OCl₂ -> ocl2)."""
-    subs = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁺⁻", "0123456789+-")
-    return re.sub(r"\s+", " ", text.translate(subs).lower()).strip()
-
-
-def _any(patterns: list[str], text: str) -> list[str]:
-    return [p for p in patterns if re.search(p, text)]
-
-
-@dataclass
-class Decision:
-    """One expert decision (Price et al. 2021) = one worksheet field."""
-
-    field: str  # worksheet field name
-    number: int  # Price et al. decision number
-    label: str
-    ladder: list[str]  # hints from open to narrow; none of them states the content
-    accept: list[str]  # student text matching any of these counts as making the decision
-    reject: dict[str, str] = field(default_factory=dict)  # misconception pattern -> targeted hint
-    leak: list[str] = field(default_factory=list)  # tutor text matching these makes the decision
-    # Only for decisions with several valid solution paths: path -> patterns
-    paths: dict[str, list[str]] = field(default_factory=dict)
-    path_leak: dict[str, list[str]] = field(default_factory=dict)
+ANSWER_TEXT = f"{ANSWER_KG:.2f} kg"
 
 
 DECISIONS: list[Decision] = [
@@ -146,6 +123,12 @@ DECISIONS: list[Decision] = [
         reject={
             r"balanc\w*|relationship between (the )?oxygen|oxygen and magnesium": "You said earlier what has to stay the same. How does your plan make sure that stays the same?",
         },
+        # e.g. "turn it into moles ... then count the chlorine atoms": a good start that stops halfway
+        incomplete=[(
+            r"magnesium|\bmg\b|perchlorate",
+            "Good start. Your plan stops before the new chemical. "
+            "How does it get you all the way to the mass of magnesium perchlorate?",
+        )],
         # Several valid ways to reach the answer. Checked in this order.
         paths={
             "C_chlorine_mass": [r"mass (percent|fraction|%)|percent (chlorine|cl|by mass)|(grams|mass|kg) of (chlorine|cl)\b"],
@@ -191,37 +174,4 @@ BY_FIELD = {d.field: d for d in DECISIONS}
 # The final numeric answer is never stated by the tutor.
 FINAL_ANSWER_LEAK = [r"\b18[.,]\s?[45]\d*\b", r"\b18,?4\d\d\s*g\b"]
 
-# The student asks the tutor to make the decision, or says they are stuck.
-# Either way the tutor moves one step down the hint ladder (never to the answer).
-HELP_REQUEST = re.compile(
-    r"just tell me|tell me the|give me the (answer|formula|steps)|you tell me|"
-    r"what('?s| is) the (answer|formula|plan|first step)|can you (just )?(do|solve|show|tell)|"
-    r"i (don'?t|do not) (know|have)|not sure|no idea|i can'?t|i'?m stuck"
-)
-
-
-def judge_student(field_name: str, value: str) -> tuple[str, str | None, str | None]:
-    """Rule-based judge for one student decision.
-
-    Returns (verdict, path, feedback) with verdict in {"correct", "incorrect"}.
-    Swap in an LLM judge later; this keeps the demo deterministic.
-    """
-    d = BY_FIELD[field_name]
-    text = normalize(value)
-    for pattern, hint in d.reject.items():
-        if re.search(pattern, text):
-            return "incorrect", None, hint
-    if d.paths:
-        for path, patterns in d.paths.items():
-            if _any(patterns, text):
-                return "correct", path, None
-        if not re.search(r"magnesium|\bmg\b|perchlorate", text):
-            # e.g. "turn it into moles ... then count the chlorine atoms": a good start that stops halfway
-            return "incorrect", None, (
-                "Good start. Your plan stops before the new chemical. "
-                "How does it get you all the way to the mass of magnesium perchlorate?"
-            )
-        return "incorrect", None, None
-    if _any(d.accept, text):
-        return "correct", None, None
-    return "incorrect", None, None
+judge_student = make_judge(DECISIONS)

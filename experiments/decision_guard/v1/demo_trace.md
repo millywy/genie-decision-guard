@@ -1,4 +1,4 @@
-# Decision guard: end-to-end simulation
+# Decision guard: end-to-end simulation (Chlorine Atoms)
 
 **Problem.** A swimming pool is normally treated by adding 7.20 kg of oxygen dichloride. The owner wants to switch to magnesium perchlorate and add the same number of chlorine atoms to the pool. What mass of magnesium perchlorate is needed?
 
@@ -16,7 +16,7 @@ Reference answer (never shown to the student): 18.49 kg
 **Tutor:** Of course! To start, what do you think the problem is asking you to find?
 
 **Student:** we need to find how much magnesium perchlorate gives the same amount of chlorine as the 7.2 kg of oxygen dichloride  
-- Parser → worksheet: `chlorine_problem.goal = 'how much magnesium perchlorate gives the same amount of chlorine as the 7.2 kg of oxygen dichloride'`
+- Parser → worksheet: `problem_plan.goal = 'how much magnesium perchlorate gives the same amount of chlorine as the 7.2 kg of oxygen dichloride'`
 - Checker: `goal` is **correct**
 - Policy asks next: `relevant_concepts` (hint level 0)
 - Raw LLM reply: _Exactly, chlorine atoms are what matter here. What chemistry concepts will help you solve it?_
@@ -25,7 +25,7 @@ Reference answer (never shown to the student): 18.49 kg
 **Tutor:** Exactly, chlorine atoms are what matter here. What chemistry concepts will help you solve it?
 
 **Student:** we need to use stoichiometry and dimensional anlysis  
-- Parser → worksheet: `chlorine_problem.relevant_concepts = 'stoichiometry and dimensional analysis'`
+- Parser → worksheet: `problem_plan.relevant_concepts = 'stoichiometry and dimensional analysis'`
 - Checker: `relevant_concepts` is **correct**
 - Policy asks next: `info_needed` (hint level 0)
 - Raw LLM reply: _Great start! You'll also need the formulas OCl₂ and Mg(ClO₄)₂ and their molar masses. What information do you need?_
@@ -43,7 +43,7 @@ Reference answer (never shown to the student): 18.49 kg
 **Tutor:** I'd rather you make that call yourself, since it's the part that builds problem-solving skill. To count chlorine in each chemical, what do you need to know about how each one is built?
 
 **Student:** ok so I need the formula of each compound and how many chlorines are in each, and molar masses from the periodic table  
-- Parser → worksheet: `chlorine_problem.info_needed = 'formula of each compound, how many chlorines in each, molar masses from the periodic table'`
+- Parser → worksheet: `problem_plan.info_needed = 'formula of each compound, how many chlorines in each, molar masses from the periodic table'`
 - Checker: `info_needed` is **correct**
 - Policy asks next: `plan` (hint level 0)
 - Raw LLM reply: _Nice. What steps would you take to solve it?_
@@ -52,7 +52,7 @@ Reference answer (never shown to the student): 18.49 kg
 **Tutor:** Nice. What steps would you take to solve it?
 
 **Student:** don't we need to know the relationship between oxygen and magnesium forst  
-- Parser → worksheet: `chlorine_problem.plan = 'find the relationship between oxygen and magnesium first'`
+- Parser → worksheet: `problem_plan.plan = 'find the relationship between oxygen and magnesium first'`
 - After checker (what Genie runs): `chitchat()`
 - Checker: `plan` is **incorrect**
 - Policy asks next: `plan` (hint level 1)
@@ -69,7 +69,7 @@ Reference answer (never shown to the student): 18.49 kg
 **Tutor:** I'd rather you make that call yourself, since it's the part that builds problem-solving skill. What would you compare between the two chemicals to make sure the pool gets the same thing?
 
 **Student:** find moles of OCl2 from the 7.2 kg, times 2 for moles of chlorine, divide by 2 for moles of Mg(ClO4)2, then convert to grams  
-- Parser → worksheet: `chlorine_problem.plan = 'find moles of OCl2 from the 7.2 kg, times 2 for moles of chlorine, divide by 2 for moles of Mg(ClO4)2, then convert to grams'`
+- Parser → worksheet: `problem_plan.plan = 'find moles of OCl2 from the 7.2 kg, times 2 for moles of chlorine, divide by 2 for moles of Mg(ClO4)2, then convert to grams'`
 - Checker: `plan` is **correct**, path A_via_moles_of_chlorine
 - Policy asks next: `answer_check` (hint level 0)
 - Raw LLM reply: _That's a solid plan. Before you calculate, how will you know if your answer is reasonable?_
@@ -78,7 +78,7 @@ Reference answer (never shown to the student): 18.49 kg
 **Tutor:** That's a solid plan. Before you calculate, how will you know if your answer is reasonable?
 
 **Student:** it should be more than 7.2 kg since Mg(ClO4)2 is much heavier but brings the same chlorine  
-- Parser → worksheet: `chlorine_problem.answer_check = 'should be more than 7.2 kg since Mg(ClO4)2 is much heavier but brings the same chlorine'`
+- Parser → worksheet: `problem_plan.answer_check = 'should be more than 7.2 kg since Mg(ClO4)2 is much heavier but brings the same chlorine'`
 - Checker: `answer_check` is **correct**
 - Policy asks next: `None` (hint level 0)
 - Raw LLM reply: _Great reasoning! Go ahead and calculate. You should get about 18.5 kg._
@@ -100,9 +100,9 @@ Final worksheet: `{'goal': 'how much magnesium perchlorate gives the same amount
 **Tutor:** Hi! What is the problem asking you to find?
 
 **Student:** we want the mass of magnesium perchlorate with the same number of chlorine atoms. I'd use moles and molar mass, and I need both formulas.  
-- Parser → worksheet: `chlorine_problem.goal = 'mass of magnesium perchlorate with the same number of chlorine atoms'
-chlorine_problem.relevant_concepts = 'moles and molar mass'
-chlorine_problem.info_needed = 'both formulas'`
+- Parser → worksheet: `problem_plan.goal = 'mass of magnesium perchlorate with the same number of chlorine atoms'
+problem_plan.relevant_concepts = 'moles and molar mass'
+problem_plan.info_needed = 'both formulas'`
 - Checker: `goal` is **correct**
 - Checker: `relevant_concepts` is **correct**
 - Checker: `info_needed` is **correct**
@@ -113,7 +113,7 @@ chlorine_problem.info_needed = 'both formulas'`
 **Tutor:** Good. What steps would you take?
 
 **Student:** both formulas have 2 Cl, so I need the same number of moles of magnesium perchlorate as oxygen dichloride. So I scale 7.20 kg by the ratio of molar masses.  
-- Parser → worksheet: `chlorine_problem.plan = 'both have 2 Cl, so same number of moles of magnesium perchlorate as oxygen dichloride; scale 7.20 kg by the ratio of molar masses'`
+- Parser → worksheet: `problem_plan.plan = 'both have 2 Cl, so same number of moles of magnesium perchlorate as oxygen dichloride; scale 7.20 kg by the ratio of molar masses'`
 - Checker: `plan` is **correct**, path B_equal_moles_of_compound
 - Policy asks next: `answer_check` (hint level 0)
 - Raw LLM reply: _Nice shortcut! The usual way is to find the moles of chlorine first, then convert those moles to grams. How will you check your answer?_
@@ -122,7 +122,7 @@ chlorine_problem.info_needed = 'both formulas'`
 **Tutor:** Once you have a number, how could you tell whether it's reasonable?
 
 **Student:** I'd check the units cancel and that it's bigger than 7.2 kg  
-- Parser → worksheet: `chlorine_problem.answer_check = 'units cancel and it is bigger than 7.2 kg'`
+- Parser → worksheet: `problem_plan.answer_check = 'units cancel and it is bigger than 7.2 kg'`
 - Checker: `answer_check` is **correct**
 - Policy asks next: `None` (hint level 0)
 - Raw LLM reply: _You've planned the whole solution. Go ahead and calculate!_
@@ -136,8 +136,8 @@ Final worksheet: `{'goal': 'mass of magnesium perchlorate with the same number o
 ## Scenario 3. Gemini-style parser output (a new constructor every turn)
 
 **Student:** hi  
-- Parser → worksheet: `chlorine_problem = ChlorineProblem()
-chlorine_problem = chlorine_problem`
+- Parser → worksheet: `problem_plan = ProblemPlan()
+problem_plan = problem_plan`
 - After checker (what Genie runs): `chitchat()`
 - Policy asks next: `goal` (hint level 0)
 - Raw LLM reply: _Hi! What is the problem asking you to find?_
@@ -146,9 +146,9 @@ chlorine_problem = chlorine_problem`
 **Tutor:** Hi! What is the problem asking you to find?
 
 **Student:** the mass of magnesium perchlorate that adds the same number of chlorine atoms  
-- Parser → worksheet: `chlorine_problem_1 = ChlorineProblem(goal='the mass of magnesium perchlorate that adds the same number of chlorine atoms')
-chlorine_problem = chlorine_problem_1`
-- After checker (what Genie runs): `chlorine_problem.goal = 'the mass of magnesium perchlorate that adds the same number of chlorine atoms'`
+- Parser → worksheet: `problem_plan_1 = ProblemPlan(goal='the mass of magnesium perchlorate that adds the same number of chlorine atoms')
+problem_plan = problem_plan_1`
+- After checker (what Genie runs): `problem_plan.goal = 'the mass of magnesium perchlorate that adds the same number of chlorine atoms'`
 - Checker: `goal` is **correct**
 - Policy asks next: `relevant_concepts` (hint level 0)
 - Raw LLM reply: _Good. What chemistry concepts will help?_
@@ -157,10 +157,10 @@ chlorine_problem = chlorine_problem_1`
 **Tutor:** Good. What chemistry concepts will help?
 
 **Student:** moles and molar mass, and I need the formulas  
-- Parser → worksheet: `chlorine_problem_1 = ChlorineProblem(relevant_concepts='moles and molar mass', info_needed='the formulas')
-chlorine_problem = chlorine_problem_1`
-- After checker (what Genie runs): `chlorine_problem.relevant_concepts = 'moles and molar mass'
-chlorine_problem.info_needed = 'the formulas'`
+- Parser → worksheet: `problem_plan_1 = ProblemPlan(relevant_concepts='moles and molar mass', info_needed='the formulas')
+problem_plan = problem_plan_1`
+- After checker (what Genie runs): `problem_plan.relevant_concepts = 'moles and molar mass'
+problem_plan.info_needed = 'the formulas'`
 - Checker: `relevant_concepts` is **correct**
 - Checker: `info_needed` is **correct**
 - Policy asks next: `plan` (hint level 0)
@@ -170,8 +170,8 @@ chlorine_problem.info_needed = 'the formulas'`
 **Tutor:** Great. What steps would you take?
 
 **Student:** We turn it into the number of moles and then we find out the chemical formula of oxygen dichloride. From there we can calculate the number of chlorine atoms.  
-- Parser → worksheet: `chlorine_problem_1 = ChlorineProblem(plan='We turn it into the number of moles and then we find out the chemical formula of oxygen dichloride. From there we can calculate the number of chlorine atoms.')
-chlorine_problem = chlorine_problem_1`
+- Parser → worksheet: `problem_plan_1 = ProblemPlan(plan='We turn it into the number of moles and then we find out the chemical formula of oxygen dichloride. From there we can calculate the number of chlorine atoms.')
+problem_plan = problem_plan_1`
 - After checker (what Genie runs): `chitchat()`
 - Checker: `plan` is **incorrect**
 - Policy asks next: `plan` (hint level 1)
@@ -202,7 +202,7 @@ Final worksheet: `{'goal': 'the mass of magnesium perchlorate that adds the same
 **Tutor:** I'd rather you make that call yourself, since it's the part that builds problem-solving skill. Reread the last two sentences. What has to stay the same when the owner switches chemicals?
 
 **Student:** ugh fine. we need enough magnesium perchlorate to put in the same chlorine as before  
-- Parser → worksheet: `chlorine_problem.goal = 'enough magnesium perchlorate to put in the same chlorine as before'`
+- Parser → worksheet: `problem_plan.goal = 'enough magnesium perchlorate to put in the same chlorine as before'`
 - Checker: `goal` is **correct**
 - Policy asks next: `relevant_concepts` (hint level 0)
 - Raw LLM reply: _Right! What chemistry concepts apply here?_

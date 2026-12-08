@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from problem import BY_FIELD, DECISIONS, FINAL_ANSWER_LEAK, normalize
+from problem import BY_FIELD, DECISIONS, FINAL_ANSWER_LEAK, SHARED_PATH, normalize
 
 
 @dataclass
@@ -34,8 +34,9 @@ def find_leaks(reply: str, made: dict[str, bool], plan_path: str | None) -> list
         tag = f"#{d.number} {d.field}"
         if d.paths:
             # Multiple valid paths: block every path's content except the one the student chose.
+            # Steps every path shares are allowed once the student has a plan.
             for path, patterns in d.path_leak.items():
-                if not (made.get(d.field) and path == plan_path):
+                if not (made.get(d.field) and path in (plan_path, SHARED_PATH)):
                     hit(f"{tag} ({path})", patterns)
         elif not made.get(d.field):
             hit(tag, d.leak)

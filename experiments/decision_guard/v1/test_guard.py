@@ -1,12 +1,13 @@
 """Fast checks for the guard and checker (no LLM, no Genie runtime).
 
-    uv run python experiments/decision_guard/test_guard.py
+    uv run python experiments/decision_guard/v1/test_guard.py
 """
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # shared problems/
 
 from guard import find_leaks, safe_reply  # noqa: E402
 from problem import DECISIONS, judge_student  # noqa: E402

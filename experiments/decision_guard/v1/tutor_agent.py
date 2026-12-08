@@ -3,10 +3,11 @@
 One Genie turn:   parse -> policy -> response
 This tutor's turn: parse -> CHECK student decisions -> policy -> response -> GUARD
 
-* The worksheet (chlorine_spec.csv) has one field per expert decision.
+* The worksheet (decision_spec.csv) has one field per expert decision. It is the same
+  for every problem; each problem adds only a reference file in problems/.
 * The semantic parser (LLM) only copies the student's words into fields.
 * The checker (code) judges each new value against the reference answers in
-  problem.py. Wrong values are cleared, so Genie's policy asks again.
+  the active problem's reference file (see problem.py). Wrong values are cleared, so Genie's policy asks again.
 * Genie's policy (code) picks the next empty field to ask about.
 * The response generator (LLM) words the question. The guard (code) then
   checks the reply; if it makes any decision the student hasn't made, the
@@ -23,6 +24,7 @@ from collections import defaultdict
 
 CURRENT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, CURRENT_DIR)
+sys.path.insert(1, os.path.dirname(CURRENT_DIR))  # shared problems/ folder
 
 from worksheets import AgentBuilder, Config, OpenAIModelConfig  # noqa: E402
 from worksheets.agent.agent import Agent  # noqa: E402
@@ -34,11 +36,11 @@ from worksheets.utils.annotation import get_agent_action_schemas  # noqa: E402
 from guard import find_leaks, safe_reply  # noqa: E402
 from problem import DECISIONS, HELP_REQUEST, PROBLEM_TEXT, judge_student, normalize  # noqa: E402
 
-WS_CLASS = "ChlorineProblem"
-WS_VAR = "chlorine_problem"
+WS_CLASS = "ProblemPlan"
+WS_VAR = "problem_plan"
 
 DESCRIPTION = (
-    "You are a chemistry problem-solving tutor for first-year students. "
+    "You are a science problem-solving tutor for first-year students. "
     "Your job is to ask the student to make each problem-solving decision themselves. "
     "Only verbalize the AskField action you are given, as one short, friendly question. "
     "Never state concepts, formulas, numbers, steps, or the answer for the student.\n\n"
@@ -59,7 +61,7 @@ def field_value(ws, name):
 
 
 def asked_field(system_action) -> str | None:
-    """The field Genie's policy chose to ask about this turn, e.g. AskField(chlorine_problem, plan, ...)."""
+    """The field Genie's policy chose to ask about this turn, e.g. AskField(problem_plan, plan, ...)."""
     for act in get_agent_action_schemas(system_action):
         m = re.match(r"AskField\(\w+, (\w+)", act)
         if m:
@@ -126,9 +128,9 @@ class GuardedAgent(Agent):
         return {d.field: d.field in self.accepted for d in DECISIONS}
 
     def _worksheet(self) -> tuple[str, object]:
-        """Return (variable name, worksheet). There is exactly one ChlorineProblem per conversation.
+        """Return (variable name, worksheet). There is exactly one ProblemPlan per conversation.
 
-        We create it ourselves on the first turn and later turn every `ChlorineProblem(...)`
+        We create it ourselves on the first turn and later turn every `ProblemPlan(...)`
         the parser writes into updates of this one (see _screen_target). Otherwise Genie
         would keep a list of half-filled worksheets.
         """
@@ -162,8 +164,8 @@ class GuardedAgent(Agent):
         """Check the parser's code BEFORE Genie runs it, so wrong decisions never enter the worksheet.
 
         The parser writes either form; both become `ws_var.field = value` lines:
-            chlorine_problem.plan = "..."
-            chlorine_problem = ChlorineProblem(goal="...", plan="...")
+            problem_plan.plan = "..."
+            problem_plan = ProblemPlan(goal="...", plan="...")
         Each decision value is judged; wrong ones are dropped.
         """
         decision_fields = {d.field for d in DECISIONS}
@@ -182,7 +184,7 @@ class GuardedAgent(Agent):
             if isinstance(value, ast.Call) and getattr(value.func, "id", None) == WS_CLASS:
                 updates += [(kw.arg, kw.value) for kw in value.keywords if kw.arg]
             elif isinstance(target, ast.Name) and isinstance(value, ast.Name):
-                continue  # Genie's rewrite adds aliases like `chlorine_problem = chlorine_problem_1`; not needed
+                continue  # Genie's rewrite adds aliases like `problem_plan = problem_plan_1`; not needed
             elif isinstance(target, ast.Attribute) and target.attr in decision_fields | {"plan_path", "hint_level"}:
                 updates.append((target.attr, value))
             else:
@@ -275,6 +277,7 @@ def use_longer_llm_timeout(seconds: float | None = None) -> None:
     import worksheets.components.semantic_parser as sp_module
     from langchain_core.rate_limiters import InMemoryRateLimiter
     from worksheets.llm.llm import OpenAIModelCall
+    from dg_provider import api_model, connection
 
     timeout = seconds or float(os.getenv("DG_TIMEOUT", "90"))
     reasoning = os.getenv("DG_REASONING")  # optional, e.g. "low", to make Gemini think less (faster)
@@ -283,11 +286,10 @@ def use_longer_llm_timeout(seconds: float | None = None) -> None:
         if reasoning:
             kwargs.setdefault("reasoning_effort", reasoning)
         return OpenAIModelCall(
-            model=model,
-            api_key=os.getenv("LLM_API_KEY"),
-            base_url=os.getenv("LLM_API_BASE_URL"),
+            model=api_model(model),
+            **connection(langchain=True),
             rate_limiter=InMemoryRateLimiter(requests_per_second=5, max_bucket_size=5),
-            max_retries=2,
+            max_retries=int(os.getenv("DG_RETRIES", "8")),  # the SDK waits and retries 503 "high demand" errors
             timeout=timeout,
             **kwargs,
         )
@@ -297,7 +299,7 @@ def use_longer_llm_timeout(seconds: float | None = None) -> None:
 
 
 def default_config() -> Config:
-    model = os.getenv("DG_MODEL", "gemini-3.8-flash")
+    model = os.getenv("DG_MODEL", "gemini-3.5-flash-lite")
     m = OpenAIModelConfig(model_name=model, temperature=0.0, max_tokens=2048)
     return Config(semantic_parser=m, response_generator=m, knowledge_parser=m, knowledge_base=m)
 
@@ -305,6 +307,6 @@ def default_config() -> Config:
 def build_agent(config: Config | None = None) -> GuardedAgent:
     return (
         AgentBuilder(name="Decision Guard Tutor", description=DESCRIPTION, starting_prompt=STARTING_PROMPT)
-        .with_csv_specification(os.path.join(CURRENT_DIR, "chlorine_spec.csv"))
+        .with_csv_specification(os.path.join(CURRENT_DIR, "decision_spec.csv"))
         .build(config or default_config(), agent_class=GuardedAgent)
     )

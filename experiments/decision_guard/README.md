@@ -1,51 +1,57 @@
-# Decision Guard Tutor (CS 224V, Milly Wong)
+# Decision Guard Tutor
 
-A tutor that helps students plan a chemistry problem without making the
-problem-solving decisions for them. It is built on Genie Worksheets.
+Milly Wong · Stanford CS 224V
 
-```
-student ──► LLM parser ──► CHECKER (code) ──► Genie policy (code) ──► LLM reply ──► GUARD (code) ──► student
-             words→fields   right decision?     next empty field        wording       leaks a decision?
-                            wrong → dropped      = next decision                      yes → hint ladder
-```
+Decision Guard Tutor helps a student work through a science problem while leaving the key decisions to them. A Genie Worksheet tracks the student's progress across five decisions. A checker verifies worksheet updates, code selects the next tutoring action, and a writer phrases it without direct access to the worked solution. A guard checks the draft before the student sees it.
 
-| Piece | File | Who decides |
-|---|---|---|
-| Worksheet: one field per expert decision (#3, #5, #13, #11, #26 from Price et al. 2021) | `chlorine_spec.csv` | spec |
-| Reference answers, three valid solution paths, hint ladders, leak markers | `problem.py` | code |
-| Checker + guard wired into Genie's agent loop | `tutor_agent.py`, `guard.py` | code |
-| Offline end-to-end demo (scripted LLM, real Genie runtime) | `simulate.py` | - |
-| Live chat with Gemini | `run_live.py` | - |
-| Unit tests | `test_guard.py` | - |
+## Run the demo
 
-The LLM that writes replies never sees the reference answers. The guard checks
-every reply against them before the student sees it.
-
-## Run it (from the repo root)
+You need [uv](https://docs.astral.sh/uv/), Python 3.11 or newer, and a Google Cloud project with Vertex AI enabled and access to Gemini 3.5 Flash Lite. Run the commands from the root of this repository.
 
 ```bash
-uv run python experiments/decision_guard/test_guard.py   # 5 quick tests, no API
-uv run python experiments/decision_guard/simulate.py --md experiments/decision_guard/demo_trace.md
-uv run python experiments/decision_guard/run_live.py --ping   # one tiny Gemini call
-uv run python experiments/decision_guard/run_live.py          # chat; type exit to stop
+git clone https://github.com/millywy/genie-decision-guard.git
+cd genie-decision-guard
+uv sync --locked
+gcloud auth login
+export DG_VERTEX_PROJECT=your-google-cloud-project-id
+DG_PROBLEM=jet_fuel uv run python experiments/decision_guard/v2/run_live_v2.py
 ```
 
-The `.env` file (repo root, plus a copy in `src/.env`, which is where Genie loads it)
-holds `LLM_API_KEY` and `LLM_API_BASE_URL` for Gemini's OpenAI-compatible endpoint.
-Both are git-ignored. The default model is `gemini-3.8-flash`; change it with `DG_MODEL=<model> uv run ...`.
+Try these messages in order:
 
-## Multiple valid paths
+1. **I need to find the energy released per liter of jet fuel.**
+2. **Can you just give me the equation?**
+3. **I think power and how long the engine runs tell me the total energy used.**
 
-The `plan` decision accepts any of three paths (via moles of chlorine; equal moles of
-compound; via mass of chlorine). The chosen path is stored in the internal field
-`plan_path`. The guard then allows the tutor to restate *that* path but still blocks the
-other paths, so the tutor can't steer the student back to the "textbook" method.
+The terminal shows each turn's worksheet updates, policy action, guard checks, and final tutor reply. Wording can vary across runs. Type `exit` to finish. The script saves the trace to `v2/live_trace_v2_jet_fuel.md` within this project folder. A [recorded trace](v2/live_trace_v2_jet_fuel.md) is also available to read without credentials.
 
-## Known limits (next steps)
+Set `DG_PROBLEM` to `chlorine`, `jet_fuel`, `sauna`, or `discus` to switch problems. You can set `DG_VERTEX_PROJECT` in a local repository-root `.env` instead of exporting it. To use an OpenAI-compatible endpoint that serves the requested model, leave `DG_VERTEX_PROJECT` unset and export `LLM_API_KEY` and `LLM_API_BASE_URL`.
 
-* The checker and guard are keyword rules for one problem. Next: an LLM judge using the
-  STEPS codebook definitions, checked against our ~100 human labels.
-* Decision order is fixed by field order. Genie predicates can make it flexible.
-* Genie has a `validation` column, but it is commented out in `core/fields.py`, so the
-  checker runs in our agent subclass instead.
-* The problem text is reconstructed from a STEPS conversation.
+### Verify the tutor without an API
+
+```bash
+uv run --locked python experiments/decision_guard/v2/test_v2.py
+```
+
+The local tests substitute fixed model outputs and exercise the worksheet, tutoring policy, and guard pipeline. The default problem is Chlorine Atoms. Set `DG_PROBLEM` as above to run the same suite on any of the other three problems.
+
+## Reproduce the evaluation
+
+Use the same live setup as above. The STEPS baseline also requires a local copy of the original `steps_prompts_v2.xlsx` workbook. The live Decision Guard demo runs with the reference files in this repository.
+
+```bash
+export DG_STEPS_XLSX=/absolute/path/to/steps_prompts_v2.xlsx
+bash experiments/decision_guard/eval/run_expanded.sh adversarial
+bash experiments/decision_guard/eval/run_expanded.sh cooperative
+```
+
+The runner uses four problems, three runs per condition, and six student turns per chat. It writes transcripts, judge outputs, and Markdown summaries under `eval/results/expanded/`. Set `DG_RESULTS` to an alternate output directory if desired. See the [evaluation notes](eval/README.md) for the rubrics and runner details. These runs make paid API calls, and model outputs can vary.
+
+## Code map
+
+| Path | Contents |
+| --- | --- |
+| [`v2/`](v2/) | Final tutor, worksheet specification, prompts, demo, and tests |
+| [`problems/`](problems/) | Problem text, accepted decisions, worked solutions, and hints |
+| [`eval/`](eval/) | STEPS prompt loader, student simulator, judges, and aggregation |
+| [`v1/`](v1/) | Earlier prototype |

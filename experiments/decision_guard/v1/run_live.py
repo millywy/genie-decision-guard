@@ -1,11 +1,11 @@
 """Chat with the decision-guard tutor using Gemini (needs LLM_API_KEY in .env).
 
-    uv run python experiments/decision_guard/run_live.py --ping   # 1 API call: is the key working?
-    uv run python experiments/decision_guard/run_live.py          # chat; type 'exit' to stop
+    uv run python experiments/decision_guard/v1/run_live.py --ping   # 1 API call: is the key working?
+    uv run python experiments/decision_guard/v1/run_live.py          # chat; type 'exit' to stop
 
 Each turn prints what the parser wrote, what the checker decided, which field
 the policy asked, the raw LLM reply, and whether the guard blocked it.
-The full trace is saved to experiments/decision_guard/live_trace.md.
+The full trace is saved to experiments/decision_guard/v1/live_trace.md.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from loguru import logger
 logger.remove()
 CURRENT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, CURRENT_DIR)
+sys.path.insert(1, os.path.dirname(CURRENT_DIR))  # shared problems/ folder
 
 import time  # noqa: E402
 

@@ -1,0 +1,9 @@
+Form Predicate,Form Name,Predicate,Kind,Type,Name,Enum Values,Description,Don't Ask,Required,Confirm,Actions,Form Actions
+,ProblemPlan,,,worksheet,,,,,,,,
+,,,input,str,goal,,"Decision #3 (goals): what the student says the problem asks them to find, in the student's own words.",,TRUE,,,
+,,,input,str,relevant_concepts,,"Decision #5 (predictive framework): the concepts or relationships the student says apply, in the student's own words.",,TRUE,,,
+,,,input,str,info_needed,,"Decision #13 (information needed): the facts, formulas or constants the student says they need, in the student's own words.",,TRUE,,,
+,,,input,str,plan,,"Decision #11 (decompose into steps): the student's step-by-step plan, in the student's own words.",,TRUE,,,
+,,,input,str,answer_check,,"Decision #26 (how good is the solution): how the student will check that the final answer is reasonable, in the student's own words.",,TRUE,,,
+,,,internal,str,plan_path,,Which valid solution path the student's plan follows. Set by code; never by the LLM.,TRUE,,,,
+,,,internal,int,hint_level,,How many hints the student has had on the current decision. Set by code; never by the LLM.,TRUE,,,,
